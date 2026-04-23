@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { 
+            margin: 0; padding: 15px; min-height: 100vh;
+            background: linear-gradient(145deg, #0b1622 0%, #14283a 100%);
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            color: white; text-align: center;
+        }
+        .balance-card {
+            background: rgba(0,0,0,0.3); border-radius: 30px; padding: 20px;
+            border: 1px solid rgba(255,215,0,0.3); margin-bottom: 20px;
+        }
+        .big-number { font-size: 56px; font-weight: bold; color: gold; }
+        .coin {
+            width: 180px; height: 180px; margin: 20px auto;
+            background: radial-gradient(circle at 30% 30%, #FFD700, #DAA520);
+            border-radius: 50%; box-shadow: 0 10px 40px black;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; border: 4px solid rgba(255,255,255,0.2);
+        }
+        .coin:active { transform: scale(0.92); }
+        .coin span { font-size: 50px; font-weight: bold; color: #3a2500; }
+        .energy-bar { background: #2a2a2a; height: 16px; border-radius: 20px; margin: 15px 0; }
+        .energy-fill { background: gold; height: 100%; width: 100%; border-radius: 20px; }
+        .boost { background: rgba(255,215,0,0.2); border-radius: 20px; padding: 12px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+        <div id="avatar" style="width: 45px; height: 45px; background: gold; border-radius: 50%;"></div>
+        <div style="text-align: left;">
+            <div id="username" style="font-weight: bold;">Игрок</div>
+            <div style="font-size: 12px; opacity: 0.7;">Уровень 1</div>
+        </div>
+    </div>
+
+    <div class="balance-card">
+        <div style="opacity: 0.7;">ТВОЙ БАЛАНС</div>
+        <div class="big-number" id="balance">0</div>
+        <div style="display: flex; justify-content: center; gap: 5px;">
+            <span>🪙</span> <span id="perTap">+1</span> за тап
+        </div>
+    </div>
+
+    <div class="coin" id="coinBtn">
+        <span>🪙</span>
+    </div>
+
+    <div class="energy-bar">
+        <div class="energy-fill" id="energyFill" style="width: 100%;"></div>
+    </div>
+    <div style="display: flex; justify-content: space-between;">
+        <span id="energyText">⚡ 1000 / 1000</span>
+        <span>⏱️ +3/сек</span>
+    </div>
+
+    <div class="boost" id="boostBtn">
+        🔥 БУСТ x2 (бесплатно)
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Данные пользователя
+        const user = tg.initDataUnsafe?.user || { first_name: 'Тестер', username: 'player' };
+        document.getElementById('username').innerText = user.first_name || 'Игрок';
+        if (user.photo_url) document.getElementById('avatar').style.background = `url(${user.photo_url}) center/cover`;
+
+        // Игровые переменные
+        let balance = 0;
+        let energy = 1000;
+        const maxEnergy = 1000;
+        let multiplier = 1;
+        let boostActive = false;
+
+        // Элементы
+        const balEl = document.getElementById('balance');
+        const energyFill = document.getElementById('energyFill');
+        const energyText = document.getElementById('energyText');
+        const perTapEl = document.getElementById('perTap');
+
+        // ТАП
+        document.getElementById('coinBtn').addEventListener('click', () => {
+            if (energy >= 10) {
+                const gain = 1 * multiplier;
+                balance += gain;
+                energy -= 10;
+                
+                balEl.innerText = balance;
+                
+                const percent = (energy / maxEnergy) * 100;
+                energyFill.style.width = percent + '%';
+                energyText.innerText = `⚡ ${energy} / ${maxEnergy}`;
+                
+                tg.HapticFeedback.impactOccurred('light');
+            } else {
+                tg.HapticFeedback.notificationOccurred('error');
+                alert('⚡ Нет энергии! Подожди восстановления');
+            }
+        });
+
+        // БУСТ
+        document.getElementById('boostBtn').addEventListener('click', () => {
+            if (!boostActive) {
+                multiplier = 2;
+                boostActive = true;
+                perTapEl.innerText = '+2';
+                document.getElementById('boostBtn').style.background = 'gold';
+                document.getElementById('boostBtn').style.color = 'black';
+                tg.HapticFeedback.notificationOccurred('success');
+                
+                setTimeout(() => {
+                    multiplier = 1;
+                    boostActive = false;
+                    perTapEl.innerText = '+1';
+                    document.getElementById('boostBtn').style.background = 'rgba(255,215,0,0.2)';
+                    document.getElementById('boostBtn').style.color = 'white';
+                }, 10000);
+            }
+        });
+
+        // Восстановление энергии
+        setInterval(() => {
+            if (energy < maxEnergy) {
+                energy = Math.min(maxEnergy, energy + 3);
+                const percent = (energy / maxEnergy) * 100;
+                energyFill.style.width = percent + '%';
+                energyText.innerText = `⚡ ${energy} / ${maxEnergy}`;
+            }
+        }, 1000);
+
+        // Сохраняем прогресс при закрытии
+        tg.MainButton.setText('ЗАКРЫТЬ').show().onClick(() => tg.close());
+    </script>
+</body>
+</html>
